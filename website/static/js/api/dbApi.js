@@ -380,11 +380,10 @@ const dbApi = {
         }
     },
 
-    // Новая функция для получения списка РСС
+    // Получение списка РСС — теперь через прокси по относительному пути
     async getRssList() {
         try {
-            // Используем отдельный URL для этого запроса
-            const url = 'http://185.192.247.60:7130/rss?ist=0';
+            const url = `${configApi.baseUrl}${DB_ENDPOINTS.GET_RSS_LIST}`;
             console.log('Fetching RSS list from:', url);
 
             const response = await fetch(url, {
