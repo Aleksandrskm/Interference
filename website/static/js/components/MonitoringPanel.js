@@ -47,21 +47,69 @@ class MonitoringPanel extends Component {
         this.pendingRequests = new Map();
     }
 
-    // Получить текущую дату в формате YYYY-MM-DD
+    // === ХЕЛПЕРЫ ДЛЯ ДАТЫ/ВРЕМЕНИ ===
+
+    // Получить текущую дату в формате YYYY-MM-DD (локальное время)
     getCurrentDateString() {
         const now = new Date();
         const pad = n => n.toString().padStart(2, '0');
         return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     }
 
-    // Получить текущее время в формате HH:MM:SS
+    // Получить текущее время в формате HH:MM:SS (локальное время)
     getCurrentTimeString() {
         const now = new Date();
         const pad = n => n.toString().padStart(2, '0');
         return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
     }
 
-    // Добавить минуты к дате и времени
+    // Смещение часового пояса в формате +HH:MM / -HH:MM
+    // Для указанной даты (учитывает летнее/зимнее время)
+    getTimezoneOffsetString(date = new Date()) {
+        const offsetMin = -date.getTimezoneOffset(); // минуты, например 180 для +03:00
+        const sign = offsetMin >= 0 ? '+' : '-';
+        const abs = Math.abs(offsetMin);
+        const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+        const mm = String(abs % 60).padStart(2, '0');
+        return `${sign}${hh}:${mm}`;
+    }
+
+    // Собрать ISO 8601 из локальной даты и времени: YYYY-MM-DDTHH:mm:ss.000±HH:MM
+    formatApiDate(dateStr, timeStr) {
+        // dateStr: 'YYYY-MM-DD', timeStr: 'HH:MM' или 'HH:MM:SS'
+        const [year, month, day] = dateStr.split('-').map(Number);
+        const timeParts = timeStr.split(':').map(Number);
+        const hours = timeParts[0] || 0;
+        const minutes = timeParts[1] || 0;
+        const seconds = timeParts[2] || 0;
+
+        // Локальный Date (в часовом поясе браузера)
+        const local = new Date(year, month - 1, day, hours, minutes, seconds, 0);
+        const pad = n => String(n).padStart(2, '0');
+
+        const Y = local.getFullYear();
+        const M = pad(local.getMonth() + 1);
+        const D = pad(local.getDate());
+        const h = pad(local.getHours());
+        const m = pad(local.getMinutes());
+        const s = pad(local.getSeconds());
+
+        const tz = this.getTimezoneOffsetString(local);
+        return `${Y}-${M}-${D}T${h}:${m}:${s}.000${tz}`;
+    }
+
+    // Получить текущую дату и время в формате для API
+    getCurrentDateTimeForApi() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+
+        const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+        return this.formatApiDate(date, time);
+    }
+
+    // Добавить минуты к дате/времени (возвращает локальные строки)
     addMinutesToDateTime(dateStr, timeStr, minutesToAdd) {
         const [year, month, day] = dateStr.split('-').map(Number);
         const [hours, minutes, seconds] = timeStr.split(':').map(Number);
@@ -75,36 +123,23 @@ class MonitoringPanel extends Component {
         return { newDate, newTime };
     }
 
-    formatApiDate(date, time) {
-        return `${date}T${time}.000+03`;
-    }
-
-    // Получить текущую дату и время в формате для API
-    getCurrentDateTimeForApi() {
-        const now = new Date();
-        const pad = n => n.toString().padStart(2, '0');
-
-        const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-        const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-
-        return this.formatApiDate(date, time);
-    }
-
-    // Рассчитать конечную дату/время на основе начальной и продолжительности
+    // Рассчитать конечную дату/время на основе начальной ISO-строки и длительности (сек)
+    // Возвращает ISO-строку с правильным смещением
     calculateEndDateTime(startDateTimeStr, durationSeconds) {
-        const dateTimeParts = startDateTimeStr.split('T');
-        const datePart = dateTimeParts[0];
-        const timePart = dateTimeParts[1].split('.')[0];
+        // startDateTimeStr: 'YYYY-MM-DDTHH:mm:ss.000±HH:MM'
+        // Парсим локальную часть и смещение
+        const m = startDateTimeStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/);
+        if (!m) {
+            return null;
+        }
+        const [, y, mo, d, h, mi, s] = m.map(Number);
 
-        const [year, month, day] = datePart.split('-').map(Number);
-        const [hours, minutes, seconds] = timePart.split(':').map(Number);
+        const startLocal = new Date(y, mo - 1, d, h, mi, s, 0);
+        const endLocal = new Date(startLocal.getTime() + durationSeconds * 1000);
 
-        const startDateTime = new Date(year, month - 1, day, hours, minutes, seconds);
-        const endDateTime = new Date(startDateTime.getTime() + durationSeconds * 1000);
-
-        const pad = n => n.toString().padStart(2, '0');
-        const endDate = `${endDateTime.getFullYear()}-${pad(endDateTime.getMonth() + 1)}-${pad(endDateTime.getDate())}`;
-        const endTime = `${pad(endDateTime.getHours())}:${pad(endDateTime.getMinutes())}:${pad(endDateTime.getSeconds())}`;
+        const pad = n => String(n).padStart(2, '0');
+        const endDate = `${endLocal.getFullYear()}-${pad(endLocal.getMonth() + 1)}-${pad(endLocal.getDate())}`;
+        const endTime = `${pad(endLocal.getHours())}:${pad(endLocal.getMinutes())}:${pad(endLocal.getSeconds())}`;
 
         return this.formatApiDate(endDate, endTime);
     }
@@ -113,11 +148,6 @@ class MonitoringPanel extends Component {
     getDurationSeconds() {
         return (this.durationHours * 3600) + (this.durationMinutes * 60) + this.durationSeconds;
     }
-
-
-    // components/MonitoringPanel.js - обновленный метод addTask()
-
-    // components/MonitoringPanel.js - обновленный метод addTask()
 
     async addTask() {
         console.log('=== addTask called ===');
@@ -198,14 +228,13 @@ class MonitoringPanel extends Component {
         this.renderContent();
 
         try {
-            // Создаем объект запроса
             const requestBody = {
                 rss_id: Number(rssId),
                 dt1: formattedStartDate,
                 dt2: formattedEndDate,
                 f1: Number(f1),
                 f2: Number(f2),
-                usg_id: Number(usgId) // Теперь usg_id обязателен
+                usg_id: Number(usgId)
             };
 
             console.log('Sending request to create task...', requestBody);
@@ -255,7 +284,6 @@ class MonitoringPanel extends Component {
     }
 
     async getTaskStatus(taskId) {
-        // Проверяем, нет ли уже активного запроса для этой задачи
         if (this.pendingRequests.has(taskId)) {
             console.log(`Request for task ${taskId} already in progress, skipping`);
             return this.pendingRequests.get(taskId);
@@ -343,7 +371,6 @@ class MonitoringPanel extends Component {
         return 'status-unknown';
     }
 
-    // Рендер переключателя режимов периода
     renderPeriodSelector() {
         const container = this.createElement('div', {
             className: 'period-selector',
@@ -357,16 +384,9 @@ class MonitoringPanel extends Component {
         });
 
         const title = this.createElement('div', {
-            className: 'period-title',
-            // style: {
-            //     fontWeight: '500',
-            //     marginBottom: '12px',
-            //     fontSize: '14px',
-            //     color: '#333'
-            // }
+            className: 'period-title'
         }, 'Период мониторинга помех:');
 
-        // Радио кнопка "От текущего времени"
         const currentRadioLabel = this.createElement('label', {
             className: 'radio-label radio-label-current',
             style: {
@@ -391,7 +411,6 @@ class MonitoringPanel extends Component {
         currentRadioLabel.appendChild(currentRadio);
         currentRadioLabel.appendChild(document.createTextNode(' От текущего времени'));
 
-        // Блок "От текущего времени"
         const currentBlock = this.createElement('div', {
             className: `period-block period-block-current ${this.periodMode === 'current' ? 'period-block-active' : 'period-block-inactive'}`,
             style: {
@@ -494,7 +513,6 @@ class MonitoringPanel extends Component {
         currentBlock.appendChild(currentTitle);
         currentBlock.appendChild(currentInputs);
 
-        // Радио кнопка "Заданный период"
         const customRadioLabel = this.createElement('label', {
             className: 'radio-label radio-label-custom',
             style: {
@@ -520,7 +538,6 @@ class MonitoringPanel extends Component {
         customRadioLabel.appendChild(customRadio);
         customRadioLabel.appendChild(document.createTextNode(' Заданный период'));
 
-        // Блок "Заданный период"
         const customBlock = this.createElement('div', {
             className: `period-block period-block-custom ${this.periodMode === 'custom' ? 'period-block-active' : 'period-block-inactive'}`,
             style: {
@@ -627,7 +644,6 @@ class MonitoringPanel extends Component {
         customBlock.appendChild(customTitle);
         customBlock.appendChild(customContent);
 
-        // Собираем все в контейнер
         container.appendChild(title);
         container.appendChild(currentRadioLabel);
         container.appendChild(currentBlock);
@@ -685,15 +701,6 @@ class MonitoringPanel extends Component {
                 }
             });
             errorDiv.innerHTML = `<span class="error-text" style="font-weight: bold;"> Ошибка:</span> ${this.error}`;
-            // const retryBtn = this.createElement('button', {
-            //     className: 'retry-button',
-            //     style: { marginTop: '10px', padding: '5px 10px', cursor: 'pointer' },
-            //     onclick: () => {
-            //         this.error = null;
-            //         this.addTask();
-            //     }
-            // }, 'Повторить');
-            // errorDiv.appendChild(retryBtn);
             this.contentContainer.appendChild(errorDiv);
             return;
         }
@@ -812,10 +819,7 @@ class MonitoringPanel extends Component {
 
         const monitoringInputs = new MonitoringInputs();
 
-        // Сначала добавляем блок с частотами
         section.appendChild(monitoringInputs.render());
-
-        // Затем добавляем блок с выбором периода
         section.appendChild(this.renderPeriodSelector());
 
         this.addButton = this.createElement('button', {

@@ -232,9 +232,15 @@ const dbApi = {
                 headers: configApi.headers,
                 body: JSON.stringify(body)
             });
+
             if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
+                const errorText = await response.text();
+                console.error(' new_rss_task HTTP', response.status);
+                console.error(' response body:', errorText);
+                console.error(' request body:', JSON.stringify(body, null, 2));
+                throw new Error(`HTTP ${response.status}: ${errorText}`);
             }
+
             return response.json();
         } catch (error) {
             console.error('Error in getNewRssTask:', error);
