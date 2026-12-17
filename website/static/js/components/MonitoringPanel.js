@@ -234,7 +234,8 @@ class MonitoringPanel extends Component {
                 dt2: formattedEndDate,
                 f1: Number(f1),
                 f2: Number(f2),
-                usg_id: Number(usgId)
+                usg_id: Number(usgId),
+                type_task: Number(0)
             };
 
             console.log('Sending request to create task...', requestBody);
