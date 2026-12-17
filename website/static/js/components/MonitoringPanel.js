@@ -235,7 +235,15 @@ class MonitoringPanel extends Component {
                 f1: Number(f1),
                 f2: Number(f2),
                 usg_id: Number(usgId),
-                type_task: Number(0)
+                type_task: 0,
+                params: JSON.stringify({
+                    dt1: formattedStartDate,
+                    dt2: formattedEndDate,
+                    f1: Number(f1),
+                    f2: Number(f2),
+                    usg_id: Number(usgId),
+                    ant_post_id: 2
+                })
             };
 
             console.log('Sending request to create task...', requestBody);
