@@ -383,7 +383,7 @@ const dbApi = {
     // Получение списка РСС — теперь через прокси по относительному пути
     async getRssList() {
         try {
-            const url = `${configApi.baseUrl}${DB_ENDPOINTS.GET_RSS_LIST}`;
+            const url = 'http://185.192.247.60:7130/rss?ist=0';
             console.log('Fetching RSS list from:', url);
 
             const response = await fetch(url, {
