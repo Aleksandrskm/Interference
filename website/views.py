@@ -26,8 +26,10 @@ def serve_assets(filename):
 @views.route('/')
 def index():
     """Главная страница приложения"""
-    return render_template('index.html')
-
+    return render_template(
+        'index.html',
+        yandex_api_key=os.environ.get('YANDEX_MAPS_API_KEY', '')
+    )
 # ===== ВАШИ ДОПОЛНИТЕЛЬНЫЕ МАРШРУТЫ (если есть) =====
 # @views.route('/azimuth_and_elevation_angle')
 # def function_az():
@@ -61,7 +63,10 @@ def spa_fallback(path):
 
     # Для всех остальных путей возвращаем index.html для SPA роутинга
     logging.info(f"SPA fallback: {path} -> serving index.html")
-    return render_template('index.html')
+    return render_template(
+        'index.html',
+        yandex_api_key=os.environ.get('YANDEX_MAPS_API_KEY', '')
+    )
 
 # ===== ОТЛАДОЧНЫЙ МАРШРУТ (можно удалить в production) =====
 @views.route('/debug/static-files')

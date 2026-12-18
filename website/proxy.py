@@ -6,7 +6,11 @@ import logging
 import time
 
 proxy_bp = Blueprint('proxy', __name__)
-
+@proxy_bp.before_app_request
+def log_all_requests():
+    logging.info(f"[INCOMING] {request.method} {request.path} "
+                 f"Content-Type={request.content_type} "
+                 f"Content-Length={request.content_length}")
 # === НОВЫЕ АДРЕСА ===
 CUS_SERVER_URL = 'https://cus-server.cibd.ru'
 RADIO_SERVER_URL = 'https://radio-server.cibd.ru'
