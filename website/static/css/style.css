@@ -167,6 +167,8 @@ select:focus {
 }
 .content-view{
     width: 100%;
+    overflow: auto;
+    min-height: 450px;
 }
 .contaoner-btn{
     display: flex;
@@ -484,4 +486,15 @@ select:focus {
 /* Уголок между скроллами */
 ::-webkit-scrollbar-corner {
     background: #3a3a3a;
+}
+/* Скрываем весь текстовый копирайт Яндекса */
+.ymaps-2-1-79-copyright__content-cell,
+.ymaps-2-1-79-copyright__agreement,
+.ymaps-2-1-79-copyright__scale,.ymaps-2-1-79-gototech {
+    display: none !important;
+}
+
+/* Оставляем только ячейку с логотипом */
+.ymaps-2-1-79-copyright__logo-cell {
+    display: block !important;
 }
